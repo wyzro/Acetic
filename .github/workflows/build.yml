@@ -1,0 +1,32 @@
+name: Build
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Tk on Linux
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y python3-tk
+      - run: python -m unittest discover -s tests -v
+      - run: pip install pyinstaller
+      - name: Build executable
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then ICON="--icon acetic.ico --manifest acetic.manifest"; else ICON=""; fi
+          pyinstaller --onefile --windowed --name Acetic $ICON run_acetic.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: acetic-${{ matrix.os }}
+          path: dist/*
+          if-no-files-found: error
